@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "waypointwarp",
+  "version": "${version}",
+  "name": "WaypointWarp",
+  "description": "High-performance server-side waypoint teleportation to replace command blocks.",
+  "authors": [
+    "@PPekKunGzDev"
+  ],
+  "contact": {
+    "homepage": "https://ppekkungz.in.th",
+    "wikipedia": "https://docs.ppekkungz.in.th/docs/mods/waypointwarp",
+    "sources": "https://crafops.ppekkungz.in.th/"
+  },
+  "license": "MIT",
+  "icon": "icon.png",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "net.ppekkungz.waypointwarp.Waypointwarp"
+    ]
+  },
+
+  "mixins": [
+    "waypointwarp.mixins.json"
+  ],
+
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
