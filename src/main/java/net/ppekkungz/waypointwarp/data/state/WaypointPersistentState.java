@@ -5,6 +5,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
 import net.minecraft.world.World;
+
 import net.ppekkungz.waypointwarp.data.Waypoint;
 
 import java.util.Collections;
@@ -17,16 +18,17 @@ public class WaypointPersistentState extends PersistentState {
 
     private final Map<String, Waypoint> waypoints = new HashMap<>();
 
-    // Constructor
     public WaypointPersistentState() {
         super();
     }
 
-    // ===========================
-    // Load or Create
-    // ===========================
+    // ============================================================
+    // LOAD / CREATE
+    // ============================================================
     public static WaypointPersistentState get(MinecraftServer server) {
-        PersistentStateManager manager = server.getWorld(World.OVERWORLD).getPersistentStateManager();
+
+        PersistentStateManager manager =
+                server.getWorld(World.OVERWORLD).getPersistentStateManager();
 
         return manager.getOrCreate(
                 WaypointPersistentState::fromNbt,
@@ -35,39 +37,39 @@ public class WaypointPersistentState extends PersistentState {
         );
     }
 
-    // ===========================
-    // Deserialize
-    // ===========================
+    // ============================================================
+    // DESERIALIZE
+    // ============================================================
     public static WaypointPersistentState fromNbt(NbtCompound nbt) {
+
         WaypointPersistentState state = new WaypointPersistentState();
 
-        if (!nbt.contains("waypoints")) {
+        if (!nbt.contains("waypoints"))
             return state;
-        }
 
-        NbtCompound waypointsNbt = nbt.getCompound("waypoints");
+        NbtCompound wpList = nbt.getCompound("waypoints");
 
-        for (String key : waypointsNbt.getKeys()) {
-            NbtCompound wpNbt = waypointsNbt.getCompound(key);
+        for (String key : wpList.getKeys()) {
 
             try {
+                NbtCompound wpNbt = wpList.getCompound(key);
+
                 Waypoint wp = Waypoint.fromNbt(wpNbt);
 
-                // Always use the waypoint's *own* name, not the map key
+                // ใช้ชื่อ waypoint จาก object เพื่อป้องกัน mismatch
                 state.waypoints.put(wp.getName(), wp);
 
             } catch (Exception e) {
-                // Skip corrupted waypoint but don't crash server
-                System.err.println("[WaypointWarpOptimizer] Failed to load waypoint '" + key + "': " + e);
+                System.err.println("[WaypointWarp] Failed to load waypoint '" + key + "': " + e);
             }
         }
 
         return state;
     }
 
-    // ===========================
-    // Serialize
-    // ===========================
+    // ============================================================
+    // SERIALIZE
+    // ============================================================
     @Override
     public NbtCompound writeNbt(NbtCompound nbt) {
 
@@ -77,8 +79,9 @@ public class WaypointPersistentState extends PersistentState {
 
             try {
                 wrap.put(entry.getKey(), entry.getValue().toNbt());
+
             } catch (Exception e) {
-                System.err.println("[WaypointWarpOptimizer] Failed to save waypoint: " + entry.getKey());
+                System.err.println("[WaypointWarp] Failed to save waypoint: " + entry.getKey());
             }
         }
 
@@ -86,18 +89,18 @@ public class WaypointPersistentState extends PersistentState {
         return nbt;
     }
 
-    // ===========================
-    // API
-    // ===========================
+    // ============================================================
+    // API FUNCTIONS
+    // ============================================================
+
     public void addWaypoint(Waypoint wp) {
         waypoints.put(wp.getName(), wp);
         markDirty();
     }
 
     public void removeWaypoint(String name) {
-        if (waypoints.remove(name) != null) {
+        if (waypoints.remove(name) != null)
             markDirty();
-        }
     }
 
     public Waypoint getWaypoint(String name) {
@@ -109,15 +112,13 @@ public class WaypointPersistentState extends PersistentState {
     }
 
     public Map<String, Waypoint> getAllWaypoints() {
-        return waypoints; // still editable, fastest for tick handler
+        return waypoints;
     }
 
-    // Optional: read-only version (for UI / debugging)
     public Map<String, Waypoint> getAllWaypointsReadOnly() {
         return Collections.unmodifiableMap(waypoints);
     }
 
-    // Clear all (optional future admin feature)
     public void clear() {
         waypoints.clear();
         markDirty();

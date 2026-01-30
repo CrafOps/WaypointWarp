@@ -1,6 +1,7 @@
 package net.ppekkungz.waypointwarp.data;
 
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 
 public class Waypoint {
@@ -12,11 +13,22 @@ public class Waypoint {
 
     private double radius;
 
-    private String particleId;        // stored as string identifier
-    private String summonEntityId;    // stored as string identifier
-    private double summonDy;          // summon height offset
+    private String particleId;
+    private String summonEntityId;
+    private double summonDy;
 
+    // DIMENSIONS
+    private Identifier fromDimension;
+    private Identifier toDimension;
 
+    // SOUND
+    private String soundId;
+    private float soundVolume;
+    private float soundPitch;
+
+    // =====================================================
+    // CONSTRUCTOR (FULL)
+    // =====================================================
     public Waypoint(
             String name,
             Vec3d pos1,
@@ -24,93 +36,79 @@ public class Waypoint {
             double radius,
             String particleId,
             String summonEntityId,
-            double summonDy
+            double summonDy,
+            Identifier fromDimension,
+            Identifier toDimension,
+            String soundId,
+            float soundVolume,
+            float soundPitch
     ) {
         this.name = name;
         this.pos1 = pos1;
         this.pos2 = pos2;
-        this.radius = radius;
+        this.radius = Math.max(0.1, radius); // prevent invalid radius
+
         this.particleId = particleId;
         this.summonEntityId = summonEntityId;
         this.summonDy = summonDy;
-    }
 
+        this.fromDimension = fromDimension;
+        this.toDimension = toDimension;
+
+        this.soundId = soundId;
+        this.soundVolume = soundVolume;
+        this.soundPitch = soundPitch;
+    }
 
     // =====================================================
     // GETTERS
     // =====================================================
+    public String getName() { return name; }
+    public Vec3d getPos1() { return pos1; }
+    public Vec3d getPos2() { return pos2; }
+    public double getRadius() { return radius; }
 
-    public String getName() {
-        return name;
-    }
+    public String getParticleId() { return particleId; }
+    public String getSummonEntityId() { return summonEntityId; }
+    public double getSummonDy() { return summonDy; }
 
-    public Vec3d getPos1() {
-        return pos1;
-    }
+    public Identifier getFromDimension() { return fromDimension; }
+    public Identifier getToDimension() { return toDimension; }
 
-    public Vec3d getPos2() {
-        return pos2;
-    }
-
-    public double getRadius() {
-        return radius;
-    }
-
-    public String getParticleId() {
-        return particleId;
-    }
-
-    public String getSummonEntityId() {
-        return summonEntityId;
-    }
-
-    public double getSummonDy() {
-        return summonDy;
-    }
-
+    public String getSoundId() { return soundId; }
+    public float getSoundVolume() { return soundVolume; }
+    public float getSoundPitch() { return soundPitch; }
 
     // =====================================================
-    // SETTERS (added for /waypoint edit)
+    // SETTERS
     // =====================================================
+    public void setPos1(Vec3d pos) { this.pos1 = pos; }
+    public void setPos2(Vec3d pos) { this.pos2 = pos; }
+    public void setRadius(double radius) { this.radius = Math.max(0.1, radius); }
 
-    public void setPos1(Vec3d pos) {
-        this.pos1 = pos;
-    }
+    public void setParticleId(String id) { this.particleId = id; }
+    public void setSummonEntityId(String id) { this.summonEntityId = id; }
+    public void setSummonDy(double dy) { this.summonDy = dy; }
 
-    public void setPos2(Vec3d pos) {
-        this.pos2 = pos;
-    }
+    public void setFromDimension(Identifier id) { this.fromDimension = id; }
+    public void setToDimension(Identifier id) { this.toDimension = id; }
 
-    public void setRadius(double radius) {
-        this.radius = radius;
-    }
-
-    public void setParticleId(String id) {
-        this.particleId = id;
-    }
-
-    public void setSummonEntityId(String id) {
-        this.summonEntityId = id;
-    }
-
-    public void setSummonDy(double dy) {
-        this.summonDy = dy;
-    }
-
+    public void setSoundId(String id) { this.soundId = id; }
+    public void setSoundVolume(float v) { this.soundVolume = v; }
+    public void setSoundPitch(float p) { this.soundPitch = p; }
 
     // =====================================================
-    // CHECK RANGE
+    // RANGE CHECK
     // =====================================================
-
     public boolean isInRange(Vec3d playerPos) {
-        return playerPos.distanceTo(pos1) <= radius;
+        return playerPos != null
+                && pos1 != null
+                && playerPos.distanceTo(pos1) <= radius;
     }
 
-
     // =====================================================
-    // NBT SAVE
+    // SAVE TO NBT
     // =====================================================
-
     public NbtCompound toNbt() {
         NbtCompound nbt = new NbtCompound();
 
@@ -131,14 +129,21 @@ public class Waypoint {
 
         nbt.putDouble("summonDy", summonDy);
 
+        if (fromDimension != null) nbt.putString("fromDimension", fromDimension.toString());
+        if (toDimension != null) nbt.putString("toDimension", toDimension.toString());
+
+        if (soundId != null) {
+            nbt.putString("soundId", soundId);
+            nbt.putFloat("soundVolume", soundVolume);
+            nbt.putFloat("soundPitch", soundPitch);
+        }
+
         return nbt;
     }
 
-
     // =====================================================
-    // NBT LOAD
+    // LOAD FROM NBT
     // =====================================================
-
     public static Waypoint fromNbt(NbtCompound nbt) {
 
         String name = nbt.getString("name");
@@ -162,6 +167,26 @@ public class Waypoint {
 
         double summonDy = nbt.contains("summonDy") ? nbt.getDouble("summonDy") : 0;
 
-        return new Waypoint(name, p1, p2, radius, particle, summonId, summonDy);
+        Identifier fromDim = nbt.contains("fromDimension") ? new Identifier(nbt.getString("fromDimension")) : null;
+        Identifier toDim = nbt.contains("toDimension") ? new Identifier(nbt.getString("toDimension")) : null;
+
+        String soundId = nbt.contains("soundId") ? nbt.getString("soundId") : null;
+        float volume = nbt.contains("soundVolume") ? nbt.getFloat("soundVolume") : 1.0f;
+        float pitch = nbt.contains("soundPitch") ? nbt.getFloat("soundPitch") : 1.0f;
+
+        return new Waypoint(
+                name,
+                p1,
+                p2,
+                radius,
+                particle,
+                summonId,
+                summonDy,
+                fromDim,
+                toDim,
+                soundId,
+                volume,
+                pitch
+        );
     }
 }

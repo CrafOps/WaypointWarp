@@ -9,7 +9,6 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 import net.minecraft.command.CommandSource;
-
 import net.minecraft.command.argument.IdentifierArgumentType;
 import net.minecraft.command.argument.Vec3ArgumentType;
 
@@ -31,17 +30,25 @@ import static net.minecraft.server.command.CommandManager.argument;
 
 public class WaypointCommands {
 
-
     private static final SuggestionProvider<ServerCommandSource> ENTITY_SUGGESTIONS =
             (ctx, builder) -> CommandSource.suggestIdentifiers(Registries.ENTITY_TYPE.getIds(), builder);
 
     private static final SuggestionProvider<ServerCommandSource> PARTICLE_SUGGESTIONS =
             (ctx, builder) -> CommandSource.suggestIdentifiers(Registries.PARTICLE_TYPE.getIds(), builder);
 
+    private static final SuggestionProvider<ServerCommandSource> SOUND_SUGGESTIONS =
+            (ctx, builder) -> CommandSource.suggestIdentifiers(Registries.SOUND_EVENT.getIds(), builder);
 
+    private static final SuggestionProvider<ServerCommandSource> DIMENSION_SUGGESTIONS =
+            (ctx, builder) ->
+                    CommandSource.suggestIdentifiers(
+                            ctx.getSource().getServer().getWorldRegistryKeys()
+                                    .stream().map(key -> key.getValue()),
+                            builder
+                    );
 
     // =========================================================================
-    // REGISTER
+    // REGISTER COMMAND
     // =========================================================================
     public static void register() {
 
@@ -51,40 +58,66 @@ public class WaypointCommands {
                     literal("waypoint")
                             .requires(src -> src.hasPermissionLevel(2))
 
-
-                            // ============================
-                            // /waypoint set
-                            // ============================
+                            // =========================================================================
+                            // /waypoint set <name> <fromPos> <fromDim> <toPos> <toDim> (summon|particle) [sound]
+                            // =========================================================================
                             .then(literal("set")
                                     .then(argument("name", StringArgumentType.word())
                                             .then(argument("fromPos", Vec3ArgumentType.vec3())
-                                                    .then(argument("toPos", Vec3ArgumentType.vec3())
+                                                    .then(argument("fromDim", IdentifierArgumentType.identifier())
+                                                            .suggests(DIMENSION_SUGGESTIONS)
+                                                            .then(argument("toPos", Vec3ArgumentType.vec3())
+                                                                    .then(argument("toDim", IdentifierArgumentType.identifier())
+                                                                            .suggests(DIMENSION_SUGGESTIONS)
 
-                                                            .executes(ctx -> executeSet(ctx, null, null, 0))
+                                                                            // =======================
+                                                                            // 1) SUMMON PATH
+                                                                            // =======================
+                                                                            .then(literal("summon")
+                                                                                    .then(argument("entityId", IdentifierArgumentType.identifier())
+                                                                                            .suggests(ENTITY_SUGGESTIONS)
+                                                                                            .then(argument("dy", DoubleArgumentType.doubleArg())
+                                                                                                    // summon only
+                                                                                                    .executes(ctx -> executeSetSummon(ctx, false))
 
-                                                            .then(literal("summon")
-                                                                    .then(argument("entityId", IdentifierArgumentType.identifier())
-                                                                            .suggests(ENTITY_SUGGESTIONS)
-                                                                            .then(argument("dy", DoubleArgumentType.doubleArg())
-                                                                                    .executes(ctx -> executeSet(
-                                                                                            ctx,
-                                                                                            IdentifierArgumentType.getIdentifier(ctx, "entityId").toString(),
-                                                                                            null,
-                                                                                            DoubleArgumentType.getDouble(ctx, "dy")
-                                                                                    ))
+                                                                                                    // summon + sound
+                                                                                                    .then(literal("sound")
+                                                                                                            .then(argument("soundId", IdentifierArgumentType.identifier())
+                                                                                                                    .suggests(SOUND_SUGGESTIONS)
+                                                                                                                    .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                            .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                                    .executes(ctx -> executeSetSummon(ctx, true))
+                                                                                                                            )
+                                                                                                                    )
+                                                                                                            )
+                                                                                                    )
+                                                                                            )
+                                                                                    )
                                                                             )
-                                                                    )
-                                                            )
 
-                                                            .then(literal("particle")
-                                                                    .then(argument("particleId", IdentifierArgumentType.identifier())
-                                                                            .suggests(PARTICLE_SUGGESTIONS)
-                                                                            .executes(ctx -> executeSet(
-                                                                                    ctx,
-                                                                                    null,
-                                                                                    IdentifierArgumentType.getIdentifier(ctx, "particleId").toString(),
-                                                                                    0
-                                                                            ))
+                                                                            // =======================
+                                                                            // 2) PARTICLE PATH
+                                                                            // =======================
+                                                                            .then(literal("particle")
+                                                                                    .then(argument("particleId", IdentifierArgumentType.identifier())
+                                                                                            .suggests(PARTICLE_SUGGESTIONS)
+
+                                                                                            // particle only
+                                                                                            .executes(ctx -> executeSetParticle(ctx, false))
+
+                                                                                            // particle + sound
+                                                                                            .then(literal("sound")
+                                                                                                    .then(argument("soundId", IdentifierArgumentType.identifier())
+                                                                                                            .suggests(SOUND_SUGGESTIONS)
+                                                                                                            .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                    .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                            .executes(ctx -> executeSetParticle(ctx, true))
+                                                                                                                    )
+                                                                                                            )
+                                                                                                    )
+                                                                                            )
+                                                                                    )
+                                                                            )
                                                                     )
                                                             )
                                                     )
@@ -92,324 +125,330 @@ public class WaypointCommands {
                                     )
                             )
 
-
-                            // ============================
-                            // /waypoint edit
-                            // ============================
+                            // =========================================================================
+                            // EDIT COMMANDS
+                            // =========================================================================
                             .then(literal("edit")
                                     .then(argument("name", StringArgumentType.word())
 
                                             .then(literal("from")
                                                     .then(argument("pos", Vec3ArgumentType.vec3())
-                                                            .executes(WaypointCommands::executeEditFrom)
-                                                    )
-                                            )
+                                                            .executes(WaypointCommands::editFrom)))
 
                                             .then(literal("to")
                                                     .then(argument("pos", Vec3ArgumentType.vec3())
-                                                            .executes(WaypointCommands::executeEditTo)
-                                                    )
-                                            )
+                                                            .executes(WaypointCommands::editTo)))
+
+                                            .then(literal("fromDim")
+                                                    .then(argument("dim", IdentifierArgumentType.identifier())
+                                                            .suggests(DIMENSION_SUGGESTIONS)
+                                                            .executes(WaypointCommands::editFromDim)))
+
+                                            .then(literal("toDim")
+                                                    .then(argument("dim", IdentifierArgumentType.identifier())
+                                                            .suggests(DIMENSION_SUGGESTIONS)
+                                                            .executes(WaypointCommands::editToDim)))
 
                                             .then(literal("radius")
                                                     .then(argument("value", DoubleArgumentType.doubleArg(0.1))
-                                                            .executes(WaypointCommands::executeEditRadius)
-                                                    )
-                                            )
+                                                            .executes(WaypointCommands::editRadius)))
 
                                             .then(literal("particle")
                                                     .then(argument("id", IdentifierArgumentType.identifier())
                                                             .suggests(PARTICLE_SUGGESTIONS)
-                                                            .executes(WaypointCommands::executeEditParticle)
-                                                    )
-                                            )
+                                                            .executes(WaypointCommands::editParticle)))
 
                                             .then(literal("summon")
                                                     .then(argument("entity", IdentifierArgumentType.identifier())
                                                             .suggests(ENTITY_SUGGESTIONS)
                                                             .then(argument("dy", DoubleArgumentType.doubleArg())
-                                                                    .executes(WaypointCommands::executeEditSummon)
-                                                            )
-                                                    )
-                                            )
+                                                                    .executes(WaypointCommands::editSummon))))
+
+                                            .then(literal("sound")
+                                                    .then(argument("id", IdentifierArgumentType.identifier())
+                                                            .suggests(SOUND_SUGGESTIONS)
+                                                            .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
+                                                                    .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
+                                                                            .executes(WaypointCommands::editSound)))))
                                     )
                             )
 
-
-                            // ============================
-                            // /waypoint distance
-                            // ============================
-                            .then(literal("distance")
-                                    .then(argument("name", StringArgumentType.word())
-                                            .then(argument("radius", DoubleArgumentType.doubleArg(0.1))
-                                                    .executes(WaypointCommands::executeDistance)
-                                            )
-                                    )
-                            )
-
-
-                            // ============================
-                            // /waypoint remove
-                            // ============================
+                            // remove
                             .then(literal("remove")
                                     .then(argument("name", StringArgumentType.word())
-                                            .executes(WaypointCommands::executeRemove)
-                                    )
-                            )
+                                            .executes(WaypointCommands::remove)))
 
+                            // list
+                            .then(literal("list").executes(WaypointCommands::list))
 
-                            // ============================
-                            // /waypoint list
-                            // ============================
-                            .then(literal("list")
-                                    .executes(WaypointCommands::executeList)
-                            )
-
-
-                            // ============================
-                            // /waypoint debug
-                            // ============================
+                            // debug
                             .then(literal("debug")
-                                    .then(literal("mspt")
-                                            .executes(WaypointCommands::executeDebugMspt)
-                                    )
-                                    .then(literal("active")
-                                            .executes(WaypointCommands::executeDebugActive)
-                                    )
-                            )
+                                    .then(literal("mspt").executes(WaypointCommands::debugMspt))
+                                    .then(literal("active").executes(WaypointCommands::debugActive)))
             );
         });
     }
 
-
-
     // =========================================================================
-    // EXECUTION
+    // SUMMON EXECUTOR (STRICT)
     // =========================================================================
+    private static int executeSetSummon(CommandContext<ServerCommandSource> ctx, boolean withSound) {
 
-    private static int executeSet(CommandContext<ServerCommandSource> ctx,
-                                  String summonId,
-                                  String particleId,
-                                  double dy) {
-
-        ServerCommandSource src = ctx.getSource();
-        String name = StringArgumentType.getString(ctx, "name");
-
-        Vec3d pos1 = Vec3ArgumentType.getVec3(ctx, "fromPos");
-        Vec3d pos2 = Vec3ArgumentType.getVec3(ctx, "toPos");
-
-        WaypointPersistentState state = WaypointPersistentState.get(src.getServer());
-        Waypoint old = state.getWaypoint(name);
-
-        Waypoint wp = new Waypoint(
-                name,
-                pos1,
-                pos2,
-                old != null ? old.getRadius() : 2.0,
-                particleId != null ? particleId : (old != null ? old.getParticleId() : null),
-                summonId != null ? summonId : (old != null ? old.getSummonEntityId() : null),
-                dy != 0 ? dy : (old != null ? old.getSummonDy() : 0)
-        );
-
-        state.addWaypoint(wp);
-
-        src.sendFeedback(() -> Text.literal("§aWaypoint '" + name + "' saved."), false);
-        return 1;
-    }
-
-
-    private static int executeEditFrom(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
 
         String name = StringArgumentType.getString(ctx, "name");
-        Vec3d pos = Vec3ArgumentType.getVec3(ctx, "pos");
+        Vec3d fromPos = Vec3ArgumentType.getVec3(ctx, "fromPos");
+        Vec3d toPos = Vec3ArgumentType.getVec3(ctx, "toPos");
 
-        Waypoint wp = getOrError(src, name);
-        if (wp == null) return 0;
+        Identifier fromDim = IdentifierArgumentType.getIdentifier(ctx, "fromDim");
+        Identifier toDim = IdentifierArgumentType.getIdentifier(ctx, "toDim");
 
-        wp.setPos1(pos);
-        save(src, wp);
-
-        src.sendFeedback(() -> Text.literal("§aUpdated FROM position."), false);
-        return 1;
-    }
-
-
-    private static int executeEditTo(CommandContext<ServerCommandSource> ctx) {
-        ServerCommandSource src = ctx.getSource();
-
-        String name = StringArgumentType.getString(ctx, "name");
-        Vec3d pos = Vec3ArgumentType.getVec3(ctx, "pos");
-
-        Waypoint wp = getOrError(src, name);
-        if (wp == null) return 0;
-
-        wp.setPos2(pos);
-        save(src, wp);
-
-        src.sendFeedback(() -> Text.literal("§aUpdated TO position."), false);
-        return 1;
-    }
-
-
-    private static int executeEditRadius(CommandContext<ServerCommandSource> ctx) {
-        ServerCommandSource src = ctx.getSource();
-
-        String name = StringArgumentType.getString(ctx, "name");
-        double r = DoubleArgumentType.getDouble(ctx, "value");
-
-        Waypoint wp = getOrError(src, name);
-        if (wp == null) return 0;
-
-        wp.setRadius(r);
-        save(src, wp);
-
-        src.sendFeedback(() -> Text.literal("§aRadius updated to " + r), false);
-        return 1;
-    }
-
-
-    private static int executeEditParticle(CommandContext<ServerCommandSource> ctx) {
-        ServerCommandSource src = ctx.getSource();
-
-        String name = StringArgumentType.getString(ctx, "name");
-        Identifier id = IdentifierArgumentType.getIdentifier(ctx, "id");
-
-        Waypoint wp = getOrError(src, name);
-        if (wp == null) return 0;
-
-        wp.setParticleId(id.toString());
-        save(src, wp);
-
-        src.sendFeedback(() -> Text.literal("§aUpdated particle."), false);
-        return 1;
-    }
-
-
-    private static int executeEditSummon(CommandContext<ServerCommandSource> ctx) {
-        ServerCommandSource src = ctx.getSource();
-
-        String name = StringArgumentType.getString(ctx, "name");
-        Identifier id = IdentifierArgumentType.getIdentifier(ctx, "entity");
+        String summonId = IdentifierArgumentType.getIdentifier(ctx, "entityId").toString();
         double dy = DoubleArgumentType.getDouble(ctx, "dy");
 
-        Waypoint wp = getOrError(src, name);
-        if (wp == null) return 0;
+        String soundId = null;
+        float vol = 1f;
+        float pitch = 1f;
 
-        wp.setSummonEntityId(id.toString());
-        wp.setSummonDy(dy);
-        save(src, wp);
+        if (withSound) {
+            soundId = IdentifierArgumentType.getIdentifier(ctx, "soundId").toString();
+            vol = (float) DoubleArgumentType.getDouble(ctx, "volume");
+            pitch = (float) DoubleArgumentType.getDouble(ctx, "pitch");
+        }
 
-        src.sendFeedback(() -> Text.literal("§aUpdated summon."), false);
+        Waypoint wp = new Waypoint(
+                name, fromPos, toPos,
+                2.0,
+                null,
+                summonId,
+                dy,
+                fromDim,
+                toDim,
+                soundId,
+                vol,
+                pitch
+        );
+
+        WaypointPersistentState.get(src.getServer()).addWaypoint(wp);
+
+        src.sendFeedback(() -> Text.literal("§aSaved summon waypoint: " + name), false);
         return 1;
     }
 
+    // =========================================================================
+    // PARTICLE EXECUTOR (STRICT)
+    // =========================================================================
+    private static int executeSetParticle(CommandContext<ServerCommandSource> ctx, boolean withSound) {
 
-    private static int executeDistance(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
 
         String name = StringArgumentType.getString(ctx, "name");
-        double r = DoubleArgumentType.getDouble(ctx, "radius");
+        Vec3d fromPos = Vec3ArgumentType.getVec3(ctx, "fromPos");
+        Vec3d toPos = Vec3ArgumentType.getVec3(ctx, "toPos");
 
-        Waypoint wp = getOrError(src, name);
-        if (wp == null) return 0;
+        Identifier fromDim = IdentifierArgumentType.getIdentifier(ctx, "fromDim");
+        Identifier toDim = IdentifierArgumentType.getIdentifier(ctx, "toDim");
 
-        wp.setRadius(r);
-        save(src, wp);
+        String particleId = IdentifierArgumentType.getIdentifier(ctx, "particleId").toString();
 
-        src.sendFeedback(() -> Text.literal("§aRadius set to " + r), false);
+        String soundId = null;
+        float vol = 1f;
+        float pitch = 1f;
+
+        if (withSound) {
+            soundId = IdentifierArgumentType.getIdentifier(ctx, "soundId").toString();
+            vol = (float) DoubleArgumentType.getDouble(ctx, "volume");
+            pitch = (float) DoubleArgumentType.getDouble(ctx, "pitch");
+        }
+
+        Waypoint wp = new Waypoint(
+                name, fromPos, toPos,
+                2.0,
+                particleId,
+                null,
+                0,
+                fromDim,
+                toDim,
+                soundId,
+                vol,
+                pitch
+        );
+
+        WaypointPersistentState.get(src.getServer()).addWaypoint(wp);
+
+        src.sendFeedback(() -> Text.literal("§aSaved particle waypoint: " + name), false);
         return 1;
     }
 
-
-    private static int executeRemove(CommandContext<ServerCommandSource> ctx) {
+    // =========================================================================
+    // EDIT / REMOVE / LIST / DEBUG
+    // =========================================================================
+    private static int editFrom(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
-        String name = StringArgumentType.getString(ctx, "name");
+        Waypoint wp = get(ctx);
 
+        wp.setPos1(Vec3ArgumentType.getVec3(ctx, "pos"));
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§aUpdated FROM position"), false);
+        return 1;
+    }
+
+    private static int editTo(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+
+        wp.setPos2(Vec3ArgumentType.getVec3(ctx, "pos"));
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§aUpdated TO position"), false);
+        return 1;
+    }
+
+    private static int editFromDim(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+
+        wp.setFromDimension(IdentifierArgumentType.getIdentifier(ctx, "dim"));
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§aUpdated FROM dimension"), false);
+        return 1;
+    }
+
+    private static int editToDim(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+
+        wp.setToDimension(IdentifierArgumentType.getIdentifier(ctx, "dim"));
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§aUpdated TO dimension"), false);
+        return 1;
+    }
+
+    private static int editRadius(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+
+        wp.setRadius(DoubleArgumentType.getDouble(ctx, "value"));
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§aRadius updated"), false);
+        return 1;
+    }
+
+    private static int editParticle(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+
+        wp.setParticleId(IdentifierArgumentType.getIdentifier(ctx, "id").toString());
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§aParticle updated"), false);
+        return 1;
+    }
+
+    private static int editSummon(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+
+        wp.setSummonEntityId(IdentifierArgumentType.getIdentifier(ctx, "entity").toString());
+        wp.setSummonDy(DoubleArgumentType.getDouble(ctx, "dy"));
+
+        save(src, wp);
+        src.sendFeedback(() -> Text.literal("§aSummon updated"), false);
+        return 1;
+    }
+
+    private static int editSound(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+
+        wp.setSoundId(IdentifierArgumentType.getIdentifier(ctx, "id").toString());
+        wp.setSoundVolume((float) DoubleArgumentType.getDouble(ctx, "volume"));
+        wp.setSoundPitch((float) DoubleArgumentType.getDouble(ctx, "pitch"));
+
+        save(src, wp);
+        src.sendFeedback(() -> Text.literal("§aSound updated"), false);
+        return 1;
+    }
+
+    // REMOVE
+    private static int remove(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+
+        String name = StringArgumentType.getString(ctx, "name");
         WaypointPersistentState state = WaypointPersistentState.get(src.getServer());
 
         if (!state.hasWaypoint(name)) {
-            src.sendError(Text.literal("§cWaypoint not found."));
+            src.sendError(Text.literal("§cWaypoint not found"));
             return 0;
         }
 
         state.removeWaypoint(name);
-        src.sendFeedback(() -> Text.literal("§aRemoved waypoint '" + name + "'"), false);
+        src.sendFeedback(() -> Text.literal("§aWaypoint removed"), false);
         return 1;
     }
 
-
-    private static int executeList(CommandContext<ServerCommandSource> ctx) {
+    // LIST
+    private static int list(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
-
         var map = WaypointPersistentState.get(src.getServer()).getAllWaypoints();
 
         if (map.isEmpty()) {
-            src.sendFeedback(() -> Text.literal("§eNo waypoints."), false);
+            src.sendFeedback(() -> Text.literal("§eNo waypoints"), false);
             return 1;
         }
 
-        src.sendFeedback(() -> Text.literal("§6=== Waypoints (" + map.size() + ") ==="), false);
+        src.sendFeedback(() -> Text.literal("§6=== Waypoints ==="), false);
 
-        map.values().forEach(wp -> {
-            src.sendFeedback(() ->
-                    Text.literal("§b" + wp.getName() + " §7: "
-                            + format(wp.getPos1()) + " → " + format(wp.getPos2())
-                            + " §7(r=" + wp.getRadius() + ")"
-                            + (wp.getSummonEntityId() != null ? " §e[summon=" + wp.getSummonEntityId() + "]" : "")
-                            + (wp.getParticleId() != null ? " §a[particle=" + wp.getParticleId() + "]" : "")
-                    ), false);
-        });
+        map.values().forEach(wp ->
+                src.sendFeedback(() -> Text.literal(
+                        "§b" + wp.getName()
+                                + " §7: " + fmt(wp.getPos1()) + " → " + fmt(wp.getPos2())
+                                + " §7[" + wp.getFromDimension() + " → " + wp.getToDimension() + "]"
+                                + (wp.getParticleId() != null ? " §a[particle=" + wp.getParticleId() + "]" : "")
+                                + (wp.getSummonEntityId() != null ? " §e[summon=" + wp.getSummonEntityId() + "]" : "")
+                                + (wp.getSoundId() != null ? " §d[sound=" + wp.getSoundId() + "]" : "")
+                ), false)
+        );
 
         return 1;
     }
 
-
-    private static int executeDebugMspt(CommandContext<ServerCommandSource> ctx) {
+    private static int debugMspt(CommandContext<ServerCommandSource> ctx) {
         ctx.getSource().sendFeedback(
-                () -> Text.literal("§d[Debug] Tick Time: §b" + WaypointTickHandler.lastMspt + " µs"),
+                () -> Text.literal("§dTick Time: §b" + WaypointTickHandler.lastMspt + " µs"),
                 false
         );
         return 1;
     }
 
-
-    private static int executeDebugActive(CommandContext<ServerCommandSource> ctx) {
-
+    private static int debugActive(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         var server = src.getServer();
 
-        src.sendFeedback(() -> Text.literal("§b=== Active Waypoints ==="), false);
-
         var map = WaypointPersistentState.get(server).getAllWaypoints();
+
+        src.sendFeedback(() -> Text.literal("§b=== Active Waypoints ==="), false);
 
         boolean found = false;
 
         for (Waypoint wp : map.values()) {
+            for (ServerPlayerEntity p : server.getPlayerManager().getPlayerList()) {
 
-            for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-
-                double dist = player.getPos().distanceTo(wp.getPos1());
-
-                // ใช้ค่าเดียวกับ TickHandler
-                if (dist <= WaypointTickHandler.ACTIVATION_RADIUS) {
+                double d = p.getPos().distanceTo(wp.getPos1());
+                if (d <= WaypointTickHandler.ACTIVATION_RADIUS) {
                     found = true;
-
                     src.sendFeedback(() ->
-                                    Text.literal("§a" + wp.getName()
-                                            + " §7active (player "
-                                            + player.getName().getString()
-                                            + ", " + String.format("%.1f", dist) + "m)"
-                                    ),
-                            false
-                    );
+                            Text.literal("§a" + wp.getName() + " active (" + d + "m)"), false);
                 }
             }
         }
 
-        if (!found) {
-            src.sendFeedback(() -> Text.literal("§7(no active waypoints)"), false);
-        }
+        if (!found)
+            src.sendFeedback(() -> Text.literal("§7No active waypoints"), false);
 
         return 1;
     }
@@ -417,12 +456,12 @@ public class WaypointCommands {
     // =========================================================================
     // HELPERS
     // =========================================================================
-
-    private static Waypoint getOrError(ServerCommandSource src, String name) {
-        Waypoint wp = WaypointPersistentState.get(src.getServer()).getWaypoint(name);
+    private static Waypoint get(CommandContext<ServerCommandSource> ctx) {
+        String name = StringArgumentType.getString(ctx, "name");
+        Waypoint wp = WaypointPersistentState.get(ctx.getSource().getServer()).getWaypoint(name);
 
         if (wp == null)
-            src.sendError(Text.literal("§cWaypoint '" + name + "' not found."));
+            ctx.getSource().sendError(Text.literal("§cWaypoint '" + name + "' not found"));
 
         return wp;
     }
@@ -431,7 +470,7 @@ public class WaypointCommands {
         WaypointPersistentState.get(src.getServer()).addWaypoint(wp);
     }
 
-    private static String format(Vec3d v) {
-        return String.format("%.1f %.1f %.1f", v.x, v.y, v.z);
+    private static String fmt(Vec3d v) {
+        return "%.1f %.1f %.1f".formatted(v.x, v.y, v.z);
     }
 }
