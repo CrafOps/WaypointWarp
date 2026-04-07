@@ -47,9 +47,6 @@ public class WaypointCommands {
                             builder
                     );
 
-    // =========================================================================
-    // REGISTER COMMAND
-    // =========================================================================
     public static void register() {
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
@@ -58,9 +55,6 @@ public class WaypointCommands {
                     literal("waypoint")
                             .requires(src -> src.hasPermissionLevel(2))
 
-                            // =========================================================================
-                            // /waypoint set <name> <fromPos> <fromDim> <toPos> <toDim> (summon|particle) [sound]
-                            // =========================================================================
                             .then(literal("set")
                                     .then(argument("name", StringArgumentType.word())
                                             .then(argument("fromPos", Vec3ArgumentType.vec3())
@@ -69,49 +63,43 @@ public class WaypointCommands {
                                                             .then(argument("toPos", Vec3ArgumentType.vec3())
                                                                     .then(argument("toDim", IdentifierArgumentType.identifier())
                                                                             .suggests(DIMENSION_SUGGESTIONS)
+                                                                            .then(argument("toYaw", DoubleArgumentType.doubleArg())
+                                                                                    .then(argument("toPitch", DoubleArgumentType.doubleArg())
 
-                                                                            // =======================
-                                                                            // 1) SUMMON PATH
-                                                                            // =======================
-                                                                            .then(literal("summon")
-                                                                                    .then(argument("entityId", IdentifierArgumentType.identifier())
-                                                                                            .suggests(ENTITY_SUGGESTIONS)
-                                                                                            .then(argument("dy", DoubleArgumentType.doubleArg())
-                                                                                                    // summon only
-                                                                                                    .executes(ctx -> executeSetSummon(ctx, false))
+                                                                                            .then(literal("summon")
+                                                                                                    .then(argument("entityId", IdentifierArgumentType.identifier())
+                                                                                                            .suggests(ENTITY_SUGGESTIONS)
+                                                                                                            .then(argument("dy", DoubleArgumentType.doubleArg())
+                                                                                                                    .executes(ctx -> executeSetSummon(ctx, false))
 
-                                                                                                    // summon + sound
-                                                                                                    .then(literal("sound")
-                                                                                                            .then(argument("soundId", IdentifierArgumentType.identifier())
-                                                                                                                    .suggests(SOUND_SUGGESTIONS)
-                                                                                                                    .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
-                                                                                                                            .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
-                                                                                                                                    .executes(ctx -> executeSetSummon(ctx, true))
+                                                                                                                    .then(literal("sound")
+                                                                                                                            .then(argument("soundId", IdentifierArgumentType.identifier())
+                                                                                                                                    .suggests(SOUND_SUGGESTIONS)
+                                                                                                                                    .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                                            .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                                                    .executes(ctx -> executeSetSummon(ctx, true))
+                                                                                                                                            )
+                                                                                                                                    )
                                                                                                                             )
                                                                                                                     )
                                                                                                             )
                                                                                                     )
                                                                                             )
-                                                                                    )
-                                                                            )
 
-                                                                            // =======================
-                                                                            // 2) PARTICLE PATH
-                                                                            // =======================
-                                                                            .then(literal("particle")
-                                                                                    .then(argument("particleId", IdentifierArgumentType.identifier())
-                                                                                            .suggests(PARTICLE_SUGGESTIONS)
+                                                                                            .then(literal("particle")
+                                                                                                    .then(argument("particleId", IdentifierArgumentType.identifier())
+                                                                                                            .suggests(PARTICLE_SUGGESTIONS)
 
-                                                                                            // particle only
-                                                                                            .executes(ctx -> executeSetParticle(ctx, false))
+                                                                                                            .executes(ctx -> executeSetParticle(ctx, false))
 
-                                                                                            // particle + sound
-                                                                                            .then(literal("sound")
-                                                                                                    .then(argument("soundId", IdentifierArgumentType.identifier())
-                                                                                                            .suggests(SOUND_SUGGESTIONS)
-                                                                                                            .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
-                                                                                                                    .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
-                                                                                                                            .executes(ctx -> executeSetParticle(ctx, true))
+                                                                                                            .then(literal("sound")
+                                                                                                                    .then(argument("soundId", IdentifierArgumentType.identifier())
+                                                                                                                            .suggests(SOUND_SUGGESTIONS)
+                                                                                                                            .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                                    .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
+                                                                                                                                            .executes(ctx -> executeSetParticle(ctx, true))
+                                                                                                                                    )
+                                                                                                                            )
                                                                                                                     )
                                                                                                             )
                                                                                                     )
@@ -125,9 +113,6 @@ public class WaypointCommands {
                                     )
                             )
 
-                            // =========================================================================
-                            // EDIT COMMANDS
-                            // =========================================================================
                             .then(literal("edit")
                                     .then(argument("name", StringArgumentType.word())
 
@@ -170,18 +155,19 @@ public class WaypointCommands {
                                                             .then(argument("volume", DoubleArgumentType.doubleArg(0.1))
                                                                     .then(argument("pitch", DoubleArgumentType.doubleArg(0.1))
                                                                             .executes(WaypointCommands::editSound)))))
+                                            .then(literal("facing")
+                                                    .then(argument("yaw", DoubleArgumentType.doubleArg())
+                                                            .then(argument("pitch", DoubleArgumentType.doubleArg())
+                                                                    .executes(WaypointCommands::editFacing))))
                                     )
                             )
 
-                            // remove
                             .then(literal("remove")
                                     .then(argument("name", StringArgumentType.word())
                                             .executes(WaypointCommands::remove)))
 
-                            // list
                             .then(literal("list").executes(WaypointCommands::list))
 
-                            // debug
                             .then(literal("debug")
                                     .then(literal("mspt").executes(WaypointCommands::debugMspt))
                                     .then(literal("active").executes(WaypointCommands::debugActive)))
@@ -189,9 +175,6 @@ public class WaypointCommands {
         });
     }
 
-    // =========================================================================
-    // SUMMON EXECUTOR (STRICT)
-    // =========================================================================
     private static int executeSetSummon(CommandContext<ServerCommandSource> ctx, boolean withSound) {
 
         ServerCommandSource src = ctx.getSource();
@@ -203,17 +186,20 @@ public class WaypointCommands {
         Identifier fromDim = IdentifierArgumentType.getIdentifier(ctx, "fromDim");
         Identifier toDim = IdentifierArgumentType.getIdentifier(ctx, "toDim");
 
+        float toYaw = (float) DoubleArgumentType.getDouble(ctx, "toYaw");
+        float toPitch = (float) DoubleArgumentType.getDouble(ctx, "toPitch");
+
         String summonId = IdentifierArgumentType.getIdentifier(ctx, "entityId").toString();
         double dy = DoubleArgumentType.getDouble(ctx, "dy");
 
         String soundId = null;
         float vol = 1f;
-        float pitch = 1f;
+        float sPitch = 1f;
 
         if (withSound) {
             soundId = IdentifierArgumentType.getIdentifier(ctx, "soundId").toString();
             vol = (float) DoubleArgumentType.getDouble(ctx, "volume");
-            pitch = (float) DoubleArgumentType.getDouble(ctx, "pitch");
+            sPitch = (float) DoubleArgumentType.getDouble(ctx, "pitch");
         }
 
         Waypoint wp = new Waypoint(
@@ -226,7 +212,9 @@ public class WaypointCommands {
                 toDim,
                 soundId,
                 vol,
-                pitch
+                sPitch,
+                toYaw,
+                toPitch
         );
 
         WaypointPersistentState.get(src.getServer()).addWaypoint(wp);
@@ -235,9 +223,6 @@ public class WaypointCommands {
         return 1;
     }
 
-    // =========================================================================
-    // PARTICLE EXECUTOR (STRICT)
-    // =========================================================================
     private static int executeSetParticle(CommandContext<ServerCommandSource> ctx, boolean withSound) {
 
         ServerCommandSource src = ctx.getSource();
@@ -249,16 +234,19 @@ public class WaypointCommands {
         Identifier fromDim = IdentifierArgumentType.getIdentifier(ctx, "fromDim");
         Identifier toDim = IdentifierArgumentType.getIdentifier(ctx, "toDim");
 
+        float toYaw = (float) DoubleArgumentType.getDouble(ctx, "toYaw");
+        float toPitch = (float) DoubleArgumentType.getDouble(ctx, "toPitch");
+
         String particleId = IdentifierArgumentType.getIdentifier(ctx, "particleId").toString();
 
         String soundId = null;
         float vol = 1f;
-        float pitch = 1f;
+        float sPitch = 1f;
 
         if (withSound) {
             soundId = IdentifierArgumentType.getIdentifier(ctx, "soundId").toString();
             vol = (float) DoubleArgumentType.getDouble(ctx, "volume");
-            pitch = (float) DoubleArgumentType.getDouble(ctx, "pitch");
+            sPitch = (float) DoubleArgumentType.getDouble(ctx, "pitch");
         }
 
         Waypoint wp = new Waypoint(
@@ -271,7 +259,9 @@ public class WaypointCommands {
                 toDim,
                 soundId,
                 vol,
-                pitch
+                sPitch,
+                toYaw,
+                toPitch
         );
 
         WaypointPersistentState.get(src.getServer()).addWaypoint(wp);
@@ -280,9 +270,6 @@ public class WaypointCommands {
         return 1;
     }
 
-    // =========================================================================
-    // EDIT / REMOVE / LIST / DEBUG
-    // =========================================================================
     private static int editFrom(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
@@ -374,7 +361,22 @@ public class WaypointCommands {
         return 1;
     }
 
-    // REMOVE
+    private static int editFacing(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+        if (wp == null) return 0;
+
+        float yaw = (float) DoubleArgumentType.getDouble(ctx, "yaw");
+        float pitch = (float) DoubleArgumentType.getDouble(ctx, "pitch");
+
+        wp.setToYaw(yaw);
+        wp.setToPitch(pitch);
+
+        save(src, wp);
+        src.sendFeedback(() -> Text.literal("§aUpdated Facing (Yaw: " + yaw + ", Pitch: " + pitch + ")"), false);
+        return 1;
+    }
+
     private static int remove(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
 
@@ -391,7 +393,6 @@ public class WaypointCommands {
         return 1;
     }
 
-    // LIST
     private static int list(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         var map = WaypointPersistentState.get(src.getServer()).getAllWaypoints();
@@ -453,9 +454,6 @@ public class WaypointCommands {
         return 1;
     }
 
-    // =========================================================================
-    // HELPERS
-    // =========================================================================
     private static Waypoint get(CommandContext<ServerCommandSource> ctx) {
         String name = StringArgumentType.getString(ctx, "name");
         Waypoint wp = WaypointPersistentState.get(ctx.getSource().getServer()).getWaypoint(name);

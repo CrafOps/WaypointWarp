@@ -52,6 +52,10 @@ public class WaypointTickHandler {
 
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
 
+            if (player.isSpectator()) {
+                continue;
+            }
+
             UUID pid = player.getUuid();
             Long last = lastTeleport.get(pid);
 
@@ -111,8 +115,8 @@ public class WaypointTickHandler {
                         pos2.x,
                         pos2.y,
                         pos2.z,
-                        player.getYaw(),
-                        player.getPitch()
+                        wp.getToYaw(),
+                        wp.getToPitch()
                 );
 
                 // ======================================================

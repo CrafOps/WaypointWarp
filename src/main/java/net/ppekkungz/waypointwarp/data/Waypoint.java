@@ -26,6 +26,9 @@ public class Waypoint {
     private float soundVolume;
     private float soundPitch;
 
+    private float toYaw;
+    private float toPitch;
+
     // =====================================================
     // CONSTRUCTOR (FULL)
     // =====================================================
@@ -41,7 +44,9 @@ public class Waypoint {
             Identifier toDimension,
             String soundId,
             float soundVolume,
-            float soundPitch
+            float soundPitch,
+            float toYaw,
+            float toPitch
     ) {
         this.name = name;
         this.pos1 = pos1;
@@ -58,6 +63,9 @@ public class Waypoint {
         this.soundId = soundId;
         this.soundVolume = soundVolume;
         this.soundPitch = soundPitch;
+
+        this.toYaw = toYaw;
+        this.toPitch = toPitch;
     }
 
     // =====================================================
@@ -78,6 +86,12 @@ public class Waypoint {
     public String getSoundId() { return soundId; }
     public float getSoundVolume() { return soundVolume; }
     public float getSoundPitch() { return soundPitch; }
+
+    public float getToYaw() { return toYaw; }
+    public float getToPitch() { return toPitch; }
+
+    public void setToYaw(float yaw) { this.toYaw = yaw; }
+    public void setToPitch(float pitch) { this.toPitch = pitch; }
 
     // =====================================================
     // SETTERS
@@ -122,6 +136,9 @@ public class Waypoint {
         nbt.putDouble("pos2y", pos2.y);
         nbt.putDouble("pos2z", pos2.z);
 
+        nbt.putFloat("toYaw", toYaw);
+        nbt.putFloat("toPitch", toPitch);
+
         nbt.putDouble("radius", radius);
 
         if (particleId != null) nbt.putString("particleId", particleId);
@@ -160,6 +177,9 @@ public class Waypoint {
                 nbt.getDouble("pos2z")
         );
 
+        float yaw = nbt.getFloat("toYaw");
+        float pitch = nbt.getFloat("toPitch");
+
         double radius = nbt.getDouble("radius");
 
         String particle = nbt.contains("particleId") ? nbt.getString("particleId") : null;
@@ -172,7 +192,7 @@ public class Waypoint {
 
         String soundId = nbt.contains("soundId") ? nbt.getString("soundId") : null;
         float volume = nbt.contains("soundVolume") ? nbt.getFloat("soundVolume") : 1.0f;
-        float pitch = nbt.contains("soundPitch") ? nbt.getFloat("soundPitch") : 1.0f;
+        float pitchVal = nbt.contains("soundPitch") ? nbt.getFloat("soundPitch") : 1.0f;
 
         return new Waypoint(
                 name,
@@ -186,6 +206,8 @@ public class Waypoint {
                 toDim,
                 soundId,
                 volume,
+                pitchVal,
+                yaw,
                 pitch
         );
     }
