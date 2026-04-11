@@ -135,7 +135,7 @@ public class WaypointCommands {
                                                             .executes(WaypointCommands::editToDim)))
 
                                             .then(literal("radius")
-                                                    .then(argument("value", DoubleArgumentType.doubleArg(0.1))
+                                                    .then(argument("value", DoubleArgumentType.doubleArg())
                                                             .executes(WaypointCommands::editRadius)))
 
                                             .then(literal("particle")
@@ -273,6 +273,7 @@ public class WaypointCommands {
     private static int editFrom(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
         wp.setPos1(Vec3ArgumentType.getVec3(ctx, "pos"));
         save(src, wp);
@@ -284,6 +285,7 @@ public class WaypointCommands {
     private static int editTo(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
         wp.setPos2(Vec3ArgumentType.getVec3(ctx, "pos"));
         save(src, wp);
@@ -295,6 +297,7 @@ public class WaypointCommands {
     private static int editFromDim(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
         wp.setFromDimension(IdentifierArgumentType.getIdentifier(ctx, "dim"));
         save(src, wp);
@@ -306,6 +309,7 @@ public class WaypointCommands {
     private static int editToDim(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
         wp.setToDimension(IdentifierArgumentType.getIdentifier(ctx, "dim"));
         save(src, wp);
@@ -317,17 +321,22 @@ public class WaypointCommands {
     private static int editRadius(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
-        wp.setRadius(DoubleArgumentType.getDouble(ctx, "value"));
+        double input = DoubleArgumentType.getDouble(ctx, "value");
+        wp.setRadius(input); // Waypoint clamps to min 0.1 internally
         save(src, wp);
 
-        src.sendFeedback(() -> Text.literal("§aRadius updated"), false);
+        double actual = wp.getRadius();
+        src.sendFeedback(() -> Text.literal("§aRadius updated to " + actual
+                + (input < 0.1 ? " §e(clamped from " + input + ")" : "")), false);
         return 1;
     }
 
     private static int editParticle(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
         wp.setParticleId(IdentifierArgumentType.getIdentifier(ctx, "id").toString());
         save(src, wp);
@@ -339,6 +348,7 @@ public class WaypointCommands {
     private static int editSummon(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
         wp.setSummonEntityId(IdentifierArgumentType.getIdentifier(ctx, "entity").toString());
         wp.setSummonDy(DoubleArgumentType.getDouble(ctx, "dy"));
@@ -351,6 +361,7 @@ public class WaypointCommands {
     private static int editSound(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
         Waypoint wp = get(ctx);
+        if (wp == null) return 0;
 
         wp.setSoundId(IdentifierArgumentType.getIdentifier(ctx, "id").toString());
         wp.setSoundVolume((float) DoubleArgumentType.getDouble(ctx, "volume"));
@@ -442,8 +453,10 @@ public class WaypointCommands {
                 double d = p.getPos().distanceTo(wp.getPos1());
                 if (d <= WaypointTickHandler.ACTIVATION_RADIUS) {
                     found = true;
+                    final double displayDist = d;
+                    final String wpName = wp.getName();
                     src.sendFeedback(() ->
-                            Text.literal("§a" + wp.getName() + " active (" + d + "m)"), false);
+                            Text.literal("§a" + wpName + " active (" + String.format("%.2f", displayDist) + "m)"), false);
                 }
             }
         }

@@ -184,12 +184,8 @@ public class WaypointTickHandler {
 
                         SoundEvent sound = Registries.SOUND_EVENT.get(sid);
 
-                        // เล่นเสียงใน world ใหม่หลัง teleport
-                        targetWorld.playSound(
-                                null,                                // broadcast ให้ผู้เล่นที่ได้ยิน
-                                player.getX(),
-                                player.getY(),
-                                player.getZ(),
+                        // เล่นเสียงเฉพาะ player ที่วาร์ปเท่านั้น (ไม่ broadcast ทั้ง world)
+                        player.playSound(
                                 sound,
                                 SoundCategory.MASTER,
                                 wp.getSoundVolume(),
