@@ -24,6 +24,7 @@ import net.minecraft.util.math.Vec3d;
 import net.ppekkungz.waypointwarp.data.Waypoint;
 import net.ppekkungz.waypointwarp.data.state.WaypointPersistentState;
 import net.ppekkungz.waypointwarp.data.tick.WaypointTickHandler;
+import net.ppekkungz.waypointwarp.network.WaypointGuiPackets;
 
 import static net.minecraft.server.command.CommandManager.literal;
 import static net.minecraft.server.command.CommandManager.argument;
@@ -167,6 +168,8 @@ public class WaypointCommands {
                                             .executes(WaypointCommands::remove)))
 
                             .then(literal("list").executes(WaypointCommands::list))
+
+                            .then(literal("gui").executes(WaypointCommands::openGui))
 
                             .then(literal("debug")
                                     .then(literal("mspt").executes(WaypointCommands::debugMspt))
@@ -426,6 +429,19 @@ public class WaypointCommands {
                 ), false)
         );
 
+        return 1;
+    }
+
+    private static int openGui(CommandContext<ServerCommandSource> ctx) {
+        ServerCommandSource src = ctx.getSource();
+        ServerPlayerEntity player = src.getPlayer();
+
+        if (player == null) {
+            src.sendError(Text.literal("§cThis command requires a player"));
+            return 0;
+        }
+
+        WaypointGuiPackets.sendOpenGui(player);
         return 1;
     }
 

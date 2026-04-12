@@ -4,6 +4,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.ppekkungz.waypointwarp.command.WaypointCommands;
 import net.ppekkungz.waypointwarp.data.tick.WaypointTickHandler;
+import net.ppekkungz.waypointwarp.network.WaypointGuiPackets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,6 +20,9 @@ public class Waypointwarp implements ModInitializer {
 
         // Register commands
         WaypointCommands.register();
+
+        // Register server-side GUI packet receivers
+        WaypointGuiPackets.registerServerPackets();
 
         // Register tick handler
         ServerTickEvents.END_SERVER_TICK.register(WaypointTickHandler::onServerTick);

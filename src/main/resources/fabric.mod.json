@@ -14,10 +14,13 @@
   },
   "license": "MIT",
   "icon": "icon.png",
-  "environment": "server",
+  "environment": "*",
   "entrypoints": {
     "main": [
       "net.ppekkungz.waypointwarp.Waypointwarp"
+    ],
+    "client": [
+      "net.ppekkungz.waypointwarp.client.WaypointwarpClient"
     ]
   },
 
