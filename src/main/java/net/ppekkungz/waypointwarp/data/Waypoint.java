@@ -17,11 +17,9 @@ public class Waypoint {
     private String summonEntityId;
     private double summonDy;
 
-    // DIMENSIONS
     private Identifier fromDimension;
     private Identifier toDimension;
 
-    // SOUND
     private String soundId;
     private float soundVolume;
     private float soundPitch;
@@ -29,9 +27,8 @@ public class Waypoint {
     private float toYaw;
     private float toPitch;
 
-    // =====================================================
-    // CONSTRUCTOR (FULL)
-    // =====================================================
+    private boolean enabled = true; //Todo: เพิ่มสถานะเปิด/ปิด waypoint
+
     public Waypoint(
             String name,
             Vec3d pos1,
@@ -51,7 +48,7 @@ public class Waypoint {
         this.name = name;
         this.pos1 = pos1;
         this.pos2 = pos2;
-        this.radius = Math.max(0.1, radius); // prevent invalid radius
+        this.radius = Math.max(0.1, radius);
 
         this.particleId = particleId;
         this.summonEntityId = summonEntityId;
@@ -68,9 +65,6 @@ public class Waypoint {
         this.toPitch = toPitch;
     }
 
-    // =====================================================
-    // GETTERS
-    // =====================================================
     public String getName() { return name; }
     public Vec3d getPos1() { return pos1; }
     public Vec3d getPos2() { return pos2; }
@@ -93,9 +87,6 @@ public class Waypoint {
     public void setToYaw(float yaw) { this.toYaw = yaw; }
     public void setToPitch(float pitch) { this.toPitch = pitch; }
 
-    // =====================================================
-    // SETTERS
-    // =====================================================
     public void setPos1(Vec3d pos) { this.pos1 = pos; }
     public void setPos2(Vec3d pos) { this.pos2 = pos; }
     public void setRadius(double radius) { this.radius = Math.max(0.1, radius); }
@@ -111,18 +102,15 @@ public class Waypoint {
     public void setSoundVolume(float v) { this.soundVolume = v; }
     public void setSoundPitch(float p) { this.soundPitch = p; }
 
-    // =====================================================
-    // RANGE CHECK
-    // =====================================================
+    public boolean isEnabled() { return enabled; } //Todo: getter สถานะเปิด/ปิด
+    public void setEnabled(boolean enabled) { this.enabled = enabled; } //Todo: setter สถานะเปิด/ปิด
+
     public boolean isInRange(Vec3d playerPos) {
         return playerPos != null
                 && pos1 != null
                 && playerPos.distanceTo(pos1) <= radius;
     }
 
-    // =====================================================
-    // SAVE TO NBT
-    // =====================================================
     public NbtCompound toNbt() {
         NbtCompound nbt = new NbtCompound();
 
@@ -155,12 +143,11 @@ public class Waypoint {
             nbt.putFloat("soundPitch", soundPitch);
         }
 
+        nbt.putBoolean("enabled", enabled); //Todo: บันทึกสถานะเปิด/ปิดลง NBT
+
         return nbt;
     }
 
-    // =====================================================
-    // LOAD FROM NBT
-    // =====================================================
     public static Waypoint fromNbt(NbtCompound nbt) {
 
         String name = nbt.getString("name");
@@ -194,7 +181,7 @@ public class Waypoint {
         float volume = nbt.contains("soundVolume") ? nbt.getFloat("soundVolume") : 1.0f;
         float pitchVal = nbt.contains("soundPitch") ? nbt.getFloat("soundPitch") : 1.0f;
 
-        return new Waypoint(
+        Waypoint wp = new Waypoint(
                 name,
                 p1,
                 p2,
@@ -210,5 +197,9 @@ public class Waypoint {
                 yaw,
                 pitch
         );
+
+        wp.setEnabled(nbt.contains("enabled") ? nbt.getBoolean("enabled") : true); //Todo: โหลดสถานะเปิด/ปิดจาก NBT (default true สำหรับข้อมูลเก่า)
+
+        return wp;
     }
 }

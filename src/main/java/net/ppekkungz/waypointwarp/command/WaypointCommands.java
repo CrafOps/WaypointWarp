@@ -163,6 +163,14 @@ public class WaypointCommands {
                                     )
                             )
 
+                            .then(literal("enable") //Todo: คำสั่งเปิดใช้งาน waypoint
+                                    .then(argument("name", StringArgumentType.word())
+                                            .executes(WaypointCommands::enable)))
+
+                            .then(literal("disable") //Todo: คำสั่งปิดใช้งาน waypoint
+                                    .then(argument("name", StringArgumentType.word())
+                                            .executes(WaypointCommands::disable)))
+
                             .then(literal("remove")
                                     .then(argument("name", StringArgumentType.word())
                                             .executes(WaypointCommands::remove)))
@@ -327,7 +335,7 @@ public class WaypointCommands {
         if (wp == null) return 0;
 
         double input = DoubleArgumentType.getDouble(ctx, "value");
-        wp.setRadius(input); // Waypoint clamps to min 0.1 internally
+        wp.setRadius(input);
         save(src, wp);
 
         double actual = wp.getRadius();
@@ -391,6 +399,30 @@ public class WaypointCommands {
         return 1;
     }
 
+    private static int enable(CommandContext<ServerCommandSource> ctx) { //Todo: method จัดการเปิดใช้งาน waypoint
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+        if (wp == null) return 0;
+
+        wp.setEnabled(true);
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§aWaypoint '" + wp.getName() + "' enabled"), false);
+        return 1;
+    }
+
+    private static int disable(CommandContext<ServerCommandSource> ctx) { //Todo: method จัดการปิดใช้งาน waypoint
+        ServerCommandSource src = ctx.getSource();
+        Waypoint wp = get(ctx);
+        if (wp == null) return 0;
+
+        wp.setEnabled(false);
+        save(src, wp);
+
+        src.sendFeedback(() -> Text.literal("§eWaypoint '" + wp.getName() + "' disabled"), false);
+        return 1;
+    }
+
     private static int remove(CommandContext<ServerCommandSource> ctx) {
         ServerCommandSource src = ctx.getSource();
 
@@ -420,7 +452,8 @@ public class WaypointCommands {
 
         map.values().forEach(wp ->
                 src.sendFeedback(() -> Text.literal(
-                        "§b" + wp.getName()
+                        (wp.isEnabled() ? "§a[ON] " : "§c[OFF] ") //Todo: แสดงสถานะเปิด/ปิดใน list
+                                + "§b" + wp.getName()
                                 + " §7: " + fmt(wp.getPos1()) + " → " + fmt(wp.getPos2())
                                 + " §7[" + wp.getFromDimension() + " → " + wp.getToDimension() + "]"
                                 + (wp.getParticleId() != null ? " §a[particle=" + wp.getParticleId() + "]" : "")

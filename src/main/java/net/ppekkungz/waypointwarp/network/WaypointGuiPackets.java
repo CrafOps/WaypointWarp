@@ -12,22 +12,16 @@ import java.util.Map;
 
 public class WaypointGuiPackets {
 
-    // Server → Client: ส่ง list ของ waypoints
     public static final Identifier OPEN_WAYPOINT_GUI    = new Identifier("waypointwarp", "open_gui");
-    // Client → Server: คำสั่งต่างๆ
     public static final Identifier TELEPORT_TO_POS      = new Identifier("waypointwarp", "tp_pos");
     public static final Identifier DELETE_WAYPOINT      = new Identifier("waypointwarp", "delete_wp");
     public static final Identifier EDIT_WAYPOINT_FIELD  = new Identifier("waypointwarp", "edit_field");
 
-    // ============================================================
-    // REGISTER SERVER-SIDE RECEIVERS
-    // ============================================================
     public static void registerServerPackets() {
 
-        // รับคำสั่ง teleport
         ServerPlayNetworking.registerGlobalReceiver(TELEPORT_TO_POS, (server, player, handler, buf, responseSender) -> {
             String name = buf.readString();
-            boolean toPos2 = buf.readBoolean(); // true = to, false = from
+            boolean toPos2 = buf.readBoolean();
 
             server.execute(() -> {
                 WaypointPersistentState state = WaypointPersistentState.get(server);
@@ -52,14 +46,12 @@ public class WaypointGuiPackets {
             });
         });
 
-        // รับคำสั่ง delete
         ServerPlayNetworking.registerGlobalReceiver(DELETE_WAYPOINT, (server, player, handler, buf, responseSender) -> {
             if (!player.hasPermissionLevel(2)) return;
             String name = buf.readString();
             server.execute(() -> WaypointPersistentState.get(server).removeWaypoint(name));
         });
 
-        // รับคำสั่ง edit field
         ServerPlayNetworking.registerGlobalReceiver(EDIT_WAYPOINT_FIELD, (server, player, handler, buf, responseSender) -> {
             if (!player.hasPermissionLevel(2)) return;
             String name  = buf.readString();
@@ -90,8 +82,9 @@ public class WaypointGuiPackets {
                         case "soundPitch"-> wp.setSoundPitch(Float.parseFloat(value));
                         case "summon" -> wp.setSummonEntityId(value.isBlank() ? null : value);
                         case "summonDy"-> wp.setSummonDy(Double.parseDouble(value));
+                        case "enabled"-> wp.setEnabled(Boolean.parseBoolean(value)); //Todo: รับค่าจากปุ่ม enable/disable ในหน้าจอ GUI
                     }
-                    state.addWaypoint(wp); // markDirty
+                    state.addWaypoint(wp);
                 } catch (Exception e) {
                     player.sendMessage(net.minecraft.text.Text.literal("§cInvalid value: " + e.getMessage()), false);
                 }
@@ -99,9 +92,6 @@ public class WaypointGuiPackets {
         });
     }
 
-    // ============================================================
-    // SEND GUI DATA TO CLIENT
-    // ============================================================
     public static void sendOpenGui(ServerPlayerEntity player) {
         WaypointPersistentState state = WaypointPersistentState.get(player.getServer());
         Map<String, Waypoint> waypoints = state.getAllWaypointsReadOnly();
@@ -132,6 +122,8 @@ public class WaypointGuiPackets {
             buf.writeFloat(wp.getSoundVolume());
             buf.writeFloat(wp.getSoundPitch());
             buf.writeDouble(wp.getSummonDy());
+
+            buf.writeBoolean(wp.isEnabled()); //Todo: ส่งสถานะเปิด/ปิดไปที่ client ด้วย
         }
 
         ServerPlayNetworking.send(player, OPEN_WAYPOINT_GUI, buf);

@@ -26,16 +26,13 @@ import java.util.UUID;
 
 public class WaypointTickHandler {
 
-    private static final int TELEPORT_COOLDOWN = 20; // 1 second
+    private static final int TELEPORT_COOLDOWN = 20;
     public static final double ACTIVATION_RADIUS = 8.0;
 
     public static long lastMspt = 0;
 
     private static final Map<UUID, Long> lastTeleport = new HashMap<>();
 
-    // ============================================================
-    // MAIN TICK
-    // ============================================================
     public static void onServerTick(MinecraftServer server) {
 
         long start = System.nanoTime();
@@ -59,17 +56,15 @@ public class WaypointTickHandler {
             UUID pid = player.getUuid();
             Long last = lastTeleport.get(pid);
 
-            // cooldown per player
             if (last != null && (tick - last) < TELEPORT_COOLDOWN)
                 continue;
 
             Vec3d playerPos = player.getPos();
             ServerWorld playerWorld = player.getServerWorld();
 
-            // ============================================================
-            // LOOP ALL WAYPOINTS
-            // ============================================================
             for (Waypoint wp : waypoints.values()) {
+
+                if (!wp.isEnabled()) continue; //Todo: ข้าม waypoint ที่ถูกปิดใช้งานทันที ก่อนคำนวณระยะทางใดๆ
 
                 Vec3d pos1 = wp.getPos1();
                 Vec3d pos2 = wp.getPos2();
@@ -77,9 +72,6 @@ public class WaypointTickHandler {
                 Identifier fromDim = wp.getFromDimension();
                 Identifier toDim = wp.getToDimension();
 
-                // ======================================================
-                // DIMENSION FILTER (player must be in fromDimension)
-                // ======================================================
                 if (fromDim != null) {
                     Identifier currentDim = playerWorld.getRegistryKey().getValue();
 
@@ -87,16 +79,12 @@ public class WaypointTickHandler {
                         continue;
                 }
 
-                // performance / radius check
                 if (playerPos.distanceTo(pos1) > ACTIVATION_RADIUS)
                     continue;
 
                 if (!wp.isInRange(playerPos))
                     continue;
 
-                // ======================================================
-                // DETERMINE TARGET WORLD
-                // ======================================================
                 ServerWorld targetWorld = playerWorld;
 
                 if (toDim != null) {
@@ -107,9 +95,6 @@ public class WaypointTickHandler {
                         targetWorld = worldTarget;
                 }
 
-                // ======================================================
-                // TELEPORT (handles cross-dimension automatically)
-                // ======================================================
                 player.teleport(
                         targetWorld,
                         pos2.x,
@@ -119,14 +104,8 @@ public class WaypointTickHandler {
                         wp.getToPitch()
                 );
 
-                // ======================================================
-                // SUMMON AND PARTICLES (run on world before teleport)
-                // ======================================================
                 ServerWorld triggerWorld = playerWorld;
 
-                // --------------------------
-                // SUMMON ENTITY
-                // --------------------------
                 if (wp.getSummonEntityId() != null) {
 
                     Identifier id = Identifier.tryParse(wp.getSummonEntityId());
@@ -149,9 +128,6 @@ public class WaypointTickHandler {
                     }
                 }
 
-                // --------------------------
-                // PARTICLES
-                // --------------------------
                 if (wp.getParticleId() != null) {
 
                     Identifier pid2 = Identifier.tryParse(wp.getParticleId());
@@ -173,9 +149,6 @@ public class WaypointTickHandler {
                     }
                 }
 
-                // --------------------------
-                // PLAY SOUND (PLAYER ONLY)
-                // --------------------------
                 if (wp.getSoundId() != null) {
 
                     Identifier sid = Identifier.tryParse(wp.getSoundId());
@@ -184,7 +157,6 @@ public class WaypointTickHandler {
 
                         SoundEvent sound = Registries.SOUND_EVENT.get(sid);
 
-                        // เล่นเสียงเฉพาะ player ที่วาร์ปเท่านั้น (ไม่ broadcast ทั้ง world)
                         player.playSound(
                                 sound,
                                 SoundCategory.MASTER,
@@ -194,9 +166,8 @@ public class WaypointTickHandler {
                     }
                 }
 
-                // set cooldown
                 lastTeleport.put(pid, tick);
-                break; // one waypoint per tick
+                break;
             }
         }
 
